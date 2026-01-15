@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>로또 2게임 생성기</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      padding: 20px;
+      line-height: 1.6;
+    }
+    button {
+      padding: 12px 16px;
+      font-size: 16px;
+      margin-top: 10px;
+    }
+    .box {
+      margin-top: 20px;
+      padding: 15px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+    }
+    .nums {
+      font-size: 20px;
+      font-weight: bold;
+      margin-top: 10px;
+    }
+    input {
+      width: 42px;
+      text-align: center;
+      font-size: 16px;
+      margin-right: 4px;
+    }
+  </style>
+</head>
+<body>
+
+<h2>🎯 로또 2게임 생성기 (B안 최종)</h2>
+
+<button onclick="loadLastWeek()">전주 당첨번호 자동 불러오기</button>
+
+<div class="box">
+  <div>전주 당첨번호 (자동 / 수동)</div>
+  <div id="lastNums">
+    <input><input><input><input><input><input>
+  </div>
+</div>
+
+<button onclick="generate()">2게임 생성</button>
+
+<div class="box">
+  <div>GAME 1 · 합리 우선</div>
+  <div class="nums" id="g1"></div>
+</div>
+
+<div class="box">
+  <div>GAME 2 · 운 강화</div>
+  <div class="nums" id="g2"></div>
+</div>
+
+<script>
+/* ================= 전주 당첨번호 자동 서치 ================= */
+
+async function loadLastWeek() {
+  try {
+    const today = new Date();
+    const firstDraw = new Date(2002, 11, 7); // 1회
+    const diffDays = Math.floor((today - firstDraw) / 86400000);
+    const round = Math.floor(diffDays / 7);
+
+    const url = `https://www.dhlottery.co.kr/common.do?method=getLottoNumber&drwNo=${round}`;
+    const res = await fetch(url);
+    const data = await res.json();
+
+    const nums = [
+      data.drwtNo1, data.drwtNo2, data.drwtNo3,
+      data.drwtNo4, data.drwtNo5, data.drwtNo6
+    ];
+
+    document.querySelectorAll("#lastNums input").forEach((el, i) => {
+      el.value = nums[i];
+    });
+
+    alert("전주 당첨번호 자동 입력 완료");
+  } catch (e) {
+    alert("자동 불러오기 실패 · 수동 입력 가능");
+  }
+}
+
+/* ================= 주간 변화형 사주 운 ================= */
+
+function getWeeklyLuckNumbers() {
+  const weekSeed = getWeekNumber(new Date());
+  const base = [3, 7, 9, 12, 18, 27]; // 사주 기반 고정 골격
+  return base.map(n => ((n + weekSeed) % 45) + 1);
+}
+
+/* ================= B안 번호 생성 ================= */
+
+function generateSet(lastNums, luckNums, luckWeight) {
+
+  // 1️⃣ 전주 번호 중 0~2개만 포함 결정
+  const includeCount = Math.random() < 0.6 ? Math.floor(Math.random() * 3) : 0;
+  const includedLast = shuffle([...lastNums]).slice(0, includeCount);
+
+  // 2️⃣ 기본 풀 생성
+  let pool = [];
+  for (let i = 1; i <= 45; i++) pool.push(i);
+
+  // 3️⃣ ❗ 포함되지 않은 전주 번호 전부 제거 (B안 핵심)
+  const excludedLast = lastNums.filter(n => !includedLast.includes(n));
+  pool = pool.filter(n => !excludedLast.includes(n));
+
+  // 4️⃣ 사주 운 가중치
+  luckNums.forEach(n => {
+    if (pool.includes(n)) {
+      for (let i = 0; i < luckWeight; i++) pool.push(n);
+    }
+  });
+
+  // 5️⃣ 최종 추첨
+  const result = [...includedLast];
+  while (result.length < 6) {
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    if (!result.includes(pick)) result.push(pick);
+  }
+
+  return result.sort((a, b) => a - b);
+}
+
+/* ================= 실행 ================= */
+
+function generate() {
+  const lastNums = [...document.querySelectorAll("#lastNums input")]
+    .map(i => parseInt(i.value))
+    .filter(n => n >= 1 && n <= 45);
+
+  const luckNums = getWeeklyLuckNumbers();
+
+  document.getElementById("g1").innerText =
+    generateSet(lastNums, luckNums, 1).join("  ");
+
+  document.getElementById("g2").innerText =
+    generateSet(lastNums, luckNums, 3).join("  ");
+}
+
+/* ================= 유틸 ================= */
+
+function shuffle(arr) {
+  return arr.sort(() => Math.random() - 0.5);
+}
+
+function getWeekNumber(date) {
+  const oneJan = new Date(date.getFullYear(), 0, 1);
+  return Math.ceil((((date - oneJan) / 86400000) + oneJan.getDay() + 1) / 7);
+}
+</script>
+
+</body>
+</html>
